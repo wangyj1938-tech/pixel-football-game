@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>像素任意球大师 · 16-bit 足球小游戏</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; background: #0b0d14; color: #edf2ff; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .hidden { display: none !important; }
+  </style>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部复古主机状态栏 -->
+    <header class="console-header">
+      <div class="brand-group">
+        <span class="power-led" aria-hidden="true"></span>
+        <div class="brand-titles">
+          <h1>像素任意球大师 · 16-BIT</h1>
+          <span class="brand-sub">PIXEL FREEKICK MASTER // 16-BIT ARCADE</span>
+        </div>
+      </div>
+
+      <div class="header-tools">
+        <!-- 模式切换：5球闯关小游戏 vs 自由导演模式 -->
+        <div class="mode-toggle" role="group" aria-label="玩法模式切换">
+          <button id="btnModeChallenge" class="mode-chip" type="button" data-mode="challenge">🏆 5球闯关</button>
+          <button id="btnModeDirector" class="mode-chip active" type="button" data-mode="director">🎬 自由导演</button>
+        </div>
+
+        <div class="aspect-toggle" role="group" aria-label="画布比例切换">
+          <button id="btnAspect169" class="retro-chip active" type="button" data-aspect="16:9">16:9 横屏</button>
+          <button id="btnAspect34" class="retro-chip" type="button" data-aspect="3:4">3:4 竖屏</button>
+        </div>
+
+        <div id="statusBadge" class="status-badge">
+          <span class="status-dot"></span>
+          <span id="statusText" role="status">正在加载 16-bit 像素球场...</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 5球闯关模式专属战况条 -->
+    <section id="challengeBar" class="challenge-bar hidden" aria-live="polite">
+      <div class="ch-left">
+        <span id="chRoundBadge" class="ch-pill gold">第 1 / 5 关</span>
+        <span id="chMissionTitle" class="ch-title">热身任意球 · 弧线破门</span>
+      </div>
+      <div class="ch-right">
+        <div id="chDots" class="ch-dots" aria-label="5球战绩指示">
+          <span class="ch-dot current"></span>
+          <span class="ch-dot"></span>
+          <span class="ch-dot"></span>
+          <span class="ch-dot"></span>
+          <span class="ch-dot"></span>
+        </div>
+        <span class="ch-score-box">得分 <strong id="chScoreVal">0</strong></span>
+        <span id="chBestBox" class="ch-score-box hidden">最高 <strong id="chBestVal">0</strong></span>
+        <button id="btnChRestart" class="ch-reset-btn" type="button">重开</button>
+      </div>
+    </section>
+
+    <!-- 主体布局：左侧/顶部球场画布 + 右侧/底部控制台 -->
+    <main class="studio-layout">
+      <!-- 像素球场显示区 -->
+      <section class="stage-section">
+        <div class="crt-frame">
+          <div class="crt-bezel-top">
+            <span class="bezel-label">16-BIT PIXEL PITCH</span>
+            <span id="outcomeHint" class="outcome-hint goal">拖拽弧线与 H 高度即可起脚</span>
+          </div>
+
+          <div id="canvasViewport" class="canvas-viewport ratio-16-9">
+            <canvas id="pitchCanvas" width="1536" height="864"></canvas>
+            <div id="recOverlay" class="rec-overlay hidden" aria-live="polite">
+              <span class="rec-dot"></span>
+              <span>REC 录制中...</span>
+            </div>
+          </div>
+
+          <div class="crt-bezel-bottom">
+            <div class="stage-tips">
+              <span class="tip-pill"><kbd>拖拽</kbd> C1·C2 / H高度 / 终点</span>
+              <span class="tip-pill director-only"><kbd>双击人墙</kbd> 切换躺卧</span>
+              <span class="tip-pill hide-mobile"><kbd>空格</kbd> 射门</span>
+            </div>
+            <div class="stage-quick-actions">
+              <button id="btnPlay" class="btn-retro btn-play" type="button">
+                <span class="btn-icon">▶</span> 播放预览
+              </button>
+              <button id="btnPoster" class="btn-retro btn-poster" type="button">
+                <span class="btn-icon">📷</span> 生成海报
+              </button>
+              <button id="btnRecord" class="btn-retro btn-record director-only" type="button">
+                <span class="btn-icon">●</span> 录制视频
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 右侧（手机端底部）：极简控制台 -->
+      <aside class="director-panel" aria-label="控制台">
+        <!-- 1. 传奇球星专属造型与庆祝 -->
+        <section class="panel-card">
+          <div class="card-header">
+            <span class="card-tag">01</span>
+            <h2>选择出战球星 · 专属球衣与庆祝</h2>
+          </div>
+          <div class="legend-grid" role="group" aria-label="选择出战球星">
+            <button class="legend-btn" type="button" data-legend="ronaldo">阿伟</button>
+            <button class="legend-btn" type="button" data-legend="messi">煤老板</button>
+            <button class="legend-btn" type="button" data-legend="ronaldinho">桑巴精灵</button>
+            <button class="legend-btn active" type="button" data-legend="carlos">重炮手</button>
+            <button class="legend-btn" type="button" data-legend="beckham">黄金右脚</button>
+            <button class="legend-btn" type="button" data-legend="kroos">传奇中场</button>
+            <button class="legend-btn" type="button" data-legend="juninho">任意球之王</button>
+            <button class="legend-btn" type="button" data-legend="pele">巴西球王</button>
+          </div>
+          <div id="legendMeta" class="legend-meta">
+            <span class="legend-kit-badge" id="legendKitBadge">黄绿重炮 6 号</span>
+            <span class="legend-celeb-desc" id="legendCelebDesc">庆祝：张臂滑翔狂奔</span>
+          </div>
+        </section>
+
+        <!-- 2. 贝塞尔弧线与飞行高度 -->
+        <section class="panel-card">
+          <div class="card-header">
+            <span class="card-tag">02</span>
+            <h2>贝塞尔弧线与飞行高度</h2>
+          </div>
+
+          <div class="control-row">
+            <label class="ctrl-label">曲线控制点</label>
+            <div class="segmented-control">
+              <button id="btnCtrl1" class="seg-btn" type="button" data-ctrl="1">1 点弧线</button>
+              <button id="btnCtrl2" class="seg-btn active" type="button" data-ctrl="2">2 点夸张弧线</button>
+            </div>
+          </div>
+
+          <div class="control-row slider-row">
+            <div class="slider-head">
+              <label for="shotLoftRange" class="ctrl-label">空中最高高度（H 弧顶）</label>
+              <span id="shotLoftVal" class="mono-val">20 弧线</span>
+            </div>
+            <input id="shotLoftRange" type="range" min="1" max="44" step="1" value="20" />
+          </div>
+
+          <div class="control-row slider-row">
+            <div class="slider-head">
+              <label for="goalHeightRange" class="ctrl-label">过门线高度（上下死角）</label>
+              <span id="goalHeightVal" class="mono-val">14 上角死角</span>
+            </div>
+            <input id="goalHeightRange" type="range" min="0" max="30" step="1" value="14" />
+          </div>
+
+          <div class="height-quick-bar" role="group" aria-label="快捷高度预设">
+            <button class="h-chip" type="button" data-height="ground">贴地斩(钻人墙)</button>
+            <button class="h-chip active" type="button" data-height="topbin">越墙挂死角</button>
+            <button class="h-chip" type="button" data-height="sky">高射炮打飞</button>
+          </div>
+
+          <div class="control-row slider-row mt-8">
+            <div class="slider-head">
+              <label for="shotSpeedRange" class="ctrl-label">射门飞行速度</label>
+              <span id="shotSpeedVal" class="mono-val">1.0x</span>
+            </div>
+            <input id="shotSpeedRange" type="range" min="0.6" max="1.6" step="0.1" value="1.0" />
+          </div>
+
+          <div class="control-row toggle-row mt-8">
+            <label for="togglePowerBar" class="ctrl-label">左侧 POWER 蓄力爆表条</label>
+            <label class="pixel-switch">
+              <input id="togglePowerBar" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </section>
+
+        <!-- 3. 经典名场面预设（仅导演模式显示） -->
+        <section class="panel-card director-only">
+          <div class="card-header">
+            <span class="card-tag">03</span>
+            <h2>经典名场面预设</h2>
+          </div>
+          <div class="preset-grid">
+            <button class="preset-btn active" type="button" data-preset="carlos">重炮外脚背</button>
+            <button class="preset-btn" type="button" data-preset="beckham">黄金圆月弯刀</button>
+            <button class="preset-btn" type="button" data-preset="curler">魔术师越墙兜射</button>
+            <button class="preset-btn" type="button" data-preset="miss">高射炮/偏出</button>
+          </div>
+        </section>
+
+        <!-- 4. 人墙排布、球员名字与球衣色（仅导演模式显示） -->
+        <section class="panel-card director-only">
+          <div class="card-header">
+            <span class="card-tag">04</span>
+            <h2>人墙排布 · 名字与球衣色</h2>
+          </div>
+
+          <div class="control-row">
+            <label class="ctrl-label">人墙 / 防守队员数量</label>
+            <div class="stepper">
+              <button id="btnWallMinus" class="step-btn" type="button" aria-label="减少防守队员">−</button>
+              <span id="wallCountDisplay" class="step-val">4</span>
+              <button id="btnWallPlus" class="step-btn" type="button" aria-label="增加防守队员">+</button>
+            </div>
+          </div>
+
+          <div class="control-row toggle-row mt-8">
+            <label for="toggleLyingWall" class="ctrl-label">人墙躺卧防地滚球（躺人墙）</label>
+            <label class="pixel-switch">
+              <input id="toggleLyingWall" type="checkbox" />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div class="control-row toggle-row mt-8">
+            <label for="togglePlayerNames" class="ctrl-label">球场显示球员名字</label>
+            <label class="pixel-switch">
+              <input id="togglePlayerNames" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div id="playerNamesFields" class="names-fields">
+            <div class="name-field-row">
+              <label for="kickerNameInput" class="name-tag">主罚</label>
+              <input id="kickerNameInput" class="pixel-input sm" type="text" maxlength="12" value="重炮手" placeholder="留空不显示" />
+            </div>
+            <div class="name-field-row">
+              <label for="gkNameInput" class="name-tag">门将</label>
+              <input id="gkNameInput" class="pixel-input sm" type="text" maxlength="12" value="铁血门神" placeholder="留空不显示" />
+            </div>
+            <div class="name-field-row">
+              <label for="lyingNameInput" class="name-tag">躺墙/人墙</label>
+              <input id="lyingNameInput" class="pixel-input sm" type="text" maxlength="12" value="" placeholder="留空不显示（如 躺墙侠）" />
+            </div>
+          </div>
+
+          <div class="kit-grid">
+            <div class="kit-box">
+              <span class="kit-title">主队球衣（主罚）</span>
+              <div class="color-pair">
+                <label class="color-chip">
+                  <input id="homePrimary" type="color" value="#f5c518" />
+                  <span>主色</span>
+                </label>
+                <label class="color-chip">
+                  <input id="homeSecondary" type="color" value="#1e6f3d" />
+                  <span>副色</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="kit-box">
+              <span class="kit-title">客队球衣（防守）</span>
+              <div class="color-pair">
+                <label class="color-chip">
+                  <input id="awayPrimary" type="color" value="#1c4ed8" />
+                  <span>主色</span>
+                </label>
+                <label class="color-chip">
+                  <input id="awaySecondary" type="color" value="#f8fafc" />
+                  <span>副色</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="kit-box compact">
+            <div class="control-row">
+              <span class="kit-title">守门员战袍</span>
+              <div class="color-pair">
+                <label class="color-chip">
+                  <input id="gkPrimary" type="color" value="#e11d48" />
+                  <span>上衣</span>
+                </label>
+                <label class="color-chip">
+                  <input id="gkSecondary" type="color" value="#111827" />
+                  <span>短裤</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. 转播包装与 8-bit 音效 -->
+        <section class="panel-card">
+          <div class="card-header">
+            <span class="card-tag">05</span>
+            <h2>转播包装与 8-bit 音效</h2>
+          </div>
+
+          <div class="control-row">
+            <label for="adBoardInput" class="ctrl-label">场边广告牌（可填你的专属昵称）</label>
+          </div>
+          <input id="adBoardInput" class="pixel-input" type="text" maxlength="40" value="PIXEL FREEKICK 16-BIT" placeholder="输入你的昵称或原创品牌..." />
+
+          <div class="control-row toggle-row mt-8 director-only">
+            <label for="toggleScoreboard" class="ctrl-label">顶部复古像素记分牌</label>
+            <label class="pixel-switch">
+              <input id="toggleScoreboard" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+
+          <div id="scoreboardFields" class="scoreboard-fields director-only">
+            <div class="sb-team-row">
+              <input id="homeNameInput" class="pixel-input sm" type="text" maxlength="8" value="SMB" aria-label="主队名" />
+              <input id="homeScoreInput" class="pixel-input num" type="number" min="0" max="99" value="0" aria-label="主队比分" />
+              <span class="sb-sep">:</span>
+              <input id="awayScoreInput" class="pixel-input num" type="number" min="0" max="99" value="0" aria-label="客队比分" />
+              <input id="awayNameInput" class="pixel-input sm" type="text" maxlength="8" value="BLU" aria-label="客队名" />
+            </div>
+            <div class="control-row mt-6">
+              <label for="matchTimeInput" class="ctrl-label">比赛时间</label>
+              <input id="matchTimeInput" class="pixel-input time" type="text" maxlength="8" value="89:00" />
+            </div>
+          </div>
+
+          <div class="control-row toggle-row mt-10">
+            <label for="toggleAudio" class="ctrl-label">8-bit 复古合成音效</label>
+            <label class="pixel-switch">
+              <input id="toggleAudio" type="checkbox" checked />
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- 5球闯关结算弹窗 -->
+  <div id="challengeModal" class="retro-modal hidden" role="dialog" aria-modal="true" aria-label="5球闯关结算">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-kicker">16-BIT FREEKICK CHALLENGE</span>
+        <h2 id="modalRankTitle">S+ 任意球之神</h2>
+      </div>
+      <div class="modal-stats">
+        <div class="stat-box">
+          <span class="stat-label">最终得分</span>
+          <strong id="modalFinalScore" class="stat-num gold">850</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">命中进球</span>
+          <strong id="modalGoalsHit" class="stat-num green">5 / 5</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">出战球星</span>
+          <strong id="modalLegendName" class="stat-num cyan">重炮手</strong>
+        </div>
+      </div>
+      <p id="modalSummaryText" class="modal-desc">5 脚全中！弧线与高度控制堪称教科书级别！</p>
+      <div class="modal-actions">
+        <button id="btnModalPoster" class="btn-retro btn-poster" type="button">📷 生成战绩海报</button>
+        <button id="btnModalAgain" class="btn-retro btn-play" type="button">↻ 再来一局</button>
+        <button id="btnModalClose" class="btn-retro btn-ghost" type="button">返回球场</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 小红书专用：像素战绩/名场面海报预览弹窗（使用小红书官方端能力保存相册/发笔记） -->
+  <div id="posterModal" class="retro-modal hidden" role="dialog" aria-modal="true" aria-label="像素海报保存">
+    <div class="modal-card poster-card">
+      <div class="modal-header">
+        <span class="modal-kicker">3:4 PIXEL ART POSTER</span>
+        <h2>像素战绩海报已生成</h2>
+      </div>
+      <div class="poster-preview-wrap">
+        <img id="posterImg" alt="16-bit 像素足球战绩海报" />
+      </div>
+      <p id="posterHintText" class="poster-hint">点击下方按钮可将像素海报保存至相册，或直接发小红书笔记晒战绩。</p>
+      <div class="modal-actions">
+        <button id="btnPosterSave" class="btn-retro btn-play" type="button">💾 保存到相册</button>
+        <button id="btnPosterPostNote" class="btn-retro btn-poster" type="button">📝 发笔记晒图</button>
+        <button id="btnPosterClose" class="btn-retro btn-ghost" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 视频录制完成弹窗（需用户主动点击按钮才触发相册写入，符合安全手势规范） -->
+  <div id="videoModal" class="retro-modal hidden" role="dialog" aria-modal="true" aria-label="视频录制完成">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-kicker">16-BIT VIDEO RECORDED</span>
+        <h2>16-bit 任意球视频已录制</h2>
+      </div>
+      <p id="videoSummaryText" class="modal-desc">画面与 8-bit 音效已合成完毕，点击下方按钮即可保存至系统相册。</p>
+      <div class="modal-actions">
+        <button id="btnVideoSave" class="btn-retro btn-play" type="button">💾 保存视频到相册</button>
+        <button id="btnVideoClose" class="btn-retro btn-ghost" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 页内轻量状态提示条（替代原生弹窗/下载提示） -->
+  <div id="miniToast" class="mini-toast hidden" role="status" aria-live="polite"></div>
+
+  <script defer src="./script.js"></script>
+</body>
+</html>
